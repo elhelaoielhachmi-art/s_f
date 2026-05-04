@@ -1,0 +1,649 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>All-in-One Previewer | منصة المعاينة الشاملة</title>
+    
+    <!-- Font Awesome للأيقونات -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    
+    <!-- خط عربي احترافي -->
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&display=swap" rel="stylesheet">
+    
+    <!-- مكتبة JSZip لدعم فك الملفات المضغوطة -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+
+    <style>
+        /* ========== الأساسيات والمتغيرات ========== */
+        :root {
+            --bg-primary: #0f0f17;
+            --bg-secondary: #1a1a26;
+            --bg-tertiary: #242438;
+            --text-primary: #e0e0f0;
+            --text-secondary: #a0a0c0;
+            --accent-color: #6c5ce7;
+            --accent-hover: #5a4bd1;
+            --gradient-1: linear-gradient(135deg, #6c5ce7, #a29bfe);
+            --gradient-2: linear-gradient(135deg, #fd79a8, #e84393);
+            --success-color: #00b894;
+            --danger-color: #ff7675;
+            --border-radius: 16px;
+            --box-shadow: 0 20px 40px rgba(0, 0, 0, 0.4);
+            --transition: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Cairo', sans-serif;
+            background-color: var(--bg-primary);
+            color: var(--text-primary);
+            height: 100vh;
+            overflow: hidden;
+            direction: rtl;
+        }
+
+        /* ========== حاوية التطبيق الرئيسية ========== */
+        .app-container {
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+        }
+
+        /* ========== شريط الأدوات العلوي ========== */
+        .toolbar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 15px 30px;
+            background: var(--bg-secondary);
+            border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+            backdrop-filter: blur(10px);
+            z-index: 10;
+            flex-wrap: wrap;
+            gap: 15px;
+        }
+
+        .logo {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-size: 1.4rem;
+            font-weight: 700;
+            background: var(--gradient-1);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .logo i {
+            font-size: 1.8rem;
+            -webkit-text-fill-color: #6c5ce7;
+        }
+
+        .device-controls {
+            display: flex;
+            background: var(--bg-tertiary);
+            border-radius: 50px;
+            padding: 5px;
+            flex-wrap: wrap;
+            gap: 5px;
+        }
+
+        .device-btn {
+            background: transparent;
+            border: none;
+            color: var(--text-secondary);
+            padding: 10px 20px;
+            border-radius: 50px;
+            cursor: pointer;
+            font-family: 'Cairo', sans-serif;
+            font-weight: 600;
+            transition: var(--transition);
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 0.9rem;
+        }
+
+        .device-btn.active {
+            background: var(--accent-color);
+            color: white;
+            box-shadow: 0 5px 15px rgba(108, 92, 231, 0.3);
+        }
+
+        .device-btn:hover:not(.active) {
+            color: var(--text-primary);
+            background: rgba(255, 255, 255, 0.05);
+        }
+
+        .actions {
+            display: flex;
+            gap: 10px;
+        }
+
+        .icon-btn {
+            background: transparent;
+            border: none;
+            color: var(--text-secondary);
+            font-size: 1.2rem;
+            padding: 10px;
+            cursor: pointer;
+            border-radius: 50%;
+            transition: var(--transition);
+            width: 40px;
+            height: 40px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .icon-btn:hover {
+            background: var(--bg-tertiary);
+            color: var(--text-primary);
+        }
+
+        /* ========== المحتوى الرئيسي ========== */
+        .main-content {
+            flex: 1;
+            display: flex;
+            overflow: hidden;
+            position: relative;
+        }
+
+        /* ========== منطقة رفع الملفات ========== */
+        .upload-area {
+            display: none;
+            flex: 1;
+            align-items: center;
+            justify-content: center;
+            background: radial-gradient(circle at center, #1a1a26 0%, #0f0f17 100%);
+        }
+
+        .upload-area.active {
+            display: flex;
+        }
+
+        .drop-zone {
+            border: 3px dashed rgba(108, 92, 231, 0.4);
+            border-radius: var(--border-radius);
+            padding: 60px 80px;
+            text-align: center;
+            transition: var(--transition);
+            background: rgba(255, 255, 255, 0.02);
+            backdrop-filter: blur(5px);
+            max-width: 600px;
+            width: 90%;
+        }
+
+        .drop-zone.drag-over {
+            border-color: var(--accent-color);
+            background: rgba(108, 92, 231, 0.1);
+            transform: scale(1.02);
+            box-shadow: 0 0 40px rgba(108, 92, 231, 0.2);
+        }
+
+        .upload-icon {
+            font-size: 5rem;
+            background: var(--gradient-1);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            margin-bottom: 20px;
+        }
+
+        .drop-zone h2 {
+            font-size: 1.8rem;
+            margin-bottom: 10px;
+            color: var(--text-primary);
+        }
+
+        .drop-zone p {
+            color: var(--text-secondary);
+            margin-bottom: 10px;
+            font-size: 1rem;
+        }
+
+        .supported-formats {
+            margin: 15px 0;
+            font-size: 0.9rem;
+            color: var(--text-secondary);
+            background: rgba(108, 92, 231, 0.1);
+            padding: 8px 20px;
+            border-radius: 20px;
+            display: inline-block;
+        }
+
+        .supported-formats span {
+            color: var(--accent-color);
+            font-weight: bold;
+        }
+
+        .btn-primary {
+            background: var(--gradient-1);
+            border: none;
+            color: white;
+            padding: 14px 30px;
+            border-radius: 50px;
+            font-family: 'Cairo', sans-serif;
+            font-weight: 700;
+            font-size: 1rem;
+            cursor: pointer;
+            transition: var(--transition);
+            box-shadow: 0 8px 20px rgba(108, 92, 231, 0.3);
+            margin-top: 15px;
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 15px 30px rgba(108, 92, 231, 0.5);
+        }
+
+        .formats-info {
+            display: flex;
+            gap: 20px;
+            justify-content: center;
+            margin-top: 30px;
+            flex-wrap: wrap;
+        }
+
+        .format-badge {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            background: var(--bg-tertiary);
+            padding: 8px 16px;
+            border-radius: 20px;
+            font-size: 0.85rem;
+        }
+
+        .format-badge i {
+            color: var(--accent-color);
+        }
+
+        /* ========== منطقة المعاينة ========== */
+        .preview-area {
+            display: none;
+            flex: 1;
+            padding: 20px;
+            background: var(--bg-tertiary);
+            overflow: hidden;
+            flex-direction: column;
+        }
+
+        .preview-area.active {
+            display: flex;
+        }
+
+        .browser-frame {
+            flex: 1;
+            background: #1e1e2e;
+            border-radius: var(--border-radius);
+            box-shadow: var(--box-shadow);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            transition: var(--transition);
+        }
+
+        .frame-header {
+            display: flex;
+            align-items: center;
+            padding: 12px 20px;
+            background: #16162a;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+            gap: 12px;
+        }
+
+        .frame-dots {
+            display: flex;
+            gap: 8px;
+        }
+
+        .frame-dots span {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            background: #ff5f57;
+        }
+
+        .frame-dots span:nth-child(2) { background: #febc2e; }
+        .frame-dots span:nth-child(3) { background: #28c840; }
+
+        .frame-url {
+            flex: 1;
+            text-align: center;
+            background: #242438;
+            padding: 5px 15px;
+            border-radius: 20px;
+            font-size: 0.8rem;
+            color: var(--text-secondary);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .frame-actions {
+            display: flex;
+            gap: 5px;
+        }
+
+        .frame-actions .icon-btn {
+            font-size: 1rem;
+            width: 30px;
+            height: 30px;
+        }
+
+        .frame-content {
+            flex: 1;
+            background: white;
+            position: relative;
+            overflow: auto;
+        }
+
+        .frame-content iframe {
+            width: 100%;
+            height: 100%;
+            border: none;
+            display: block;
+        }
+
+        /* ========== تأثير التحميل ========== */
+        .loading-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(15, 15, 23, 0.9);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+            visibility: hidden;
+            opacity: 0;
+            transition: var(--transition);
+        }
+
+        .loading-overlay.visible {
+            visibility: visible;
+            opacity: 1;
+        }
+
+        .spinner {
+            width: 60px;
+            height: 60px;
+            border: 4px solid rgba(255, 255, 255, 0.1);
+            border-left-color: var(--accent-color);
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+
+        .loading-overlay p {
+            margin-top: 20px;
+            color: var(--text-secondary);
+            font-size: 1.1rem;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        /* ========== تنسيقات الأجهزة المختلفة ========== */
+        .preview-area[data-device="mobile"] .browser-frame {
+            max-width: 375px;
+            margin: 0 auto;
+            max-height: 812px;
+        }
+
+        .preview-area[data-device="tablet"] .browser-frame {
+            max-width: 768px;
+            margin: 0 auto;
+            max-height: 1024px;
+        }
+
+        .preview-area[data-device="desktop"] .browser-frame {
+            max-width: 100%;
+            margin: 0;
+            max-height: 100%;
+        }
+
+        /* ========== صفحة المعاينة الافتراضية ========== */
+        .default-preview {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100%;
+            color: #333;
+            text-align: center;
+            padding: 20px;
+            background: #fafafa;
+        }
+
+        .default-preview i {
+            font-size: 5rem;
+            margin-bottom: 20px;
+        }
+
+        .default-preview h2 {
+            font-size: 1.5rem;
+            margin-bottom: 10px;
+        }
+
+        .default-preview p {
+            color: #666;
+            max-width: 400px;
+        }
+
+        /* ========== أجهزة الموبايل ========== */
+        @media (max-width: 768px) {
+            .toolbar {
+                flex-direction: column;
+                padding: 10px 15px;
+                gap: 10px;
+            }
+            
+            .device-controls {
+                width: 100%;
+                justify-content: center;
+            }
+            
+            .device-btn {
+                padding: 8px 12px;
+                font-size: 0.8rem;
+                gap: 5px;
+            }
+            
+            .drop-zone {
+                padding: 40px 20px;
+            }
+            
+            .drop-zone h2 {
+                font-size: 1.3rem;
+            }
+            
+            .preview-area {
+                padding: 10px;
+            }
+            
+            .preview-area[data-device="mobile"] .browser-frame {
+                max-width: 100%;
+                max-height: 100%;
+            }
+            
+            .preview-area[data-device="tablet"] .browser-frame {
+                max-width: 100%;
+                max-height: 100%;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="app-container">
+        <!-- ========== شريط الأدوات العلوي ========== -->
+        <header class="toolbar">
+            <div class="logo">
+                <i class="fas fa-eye"></i>
+                <span>All-in-One Previewer</span>
+            </div>
+            
+            <div class="device-controls">
+                <button class="device-btn active" data-device="desktop">
+                    <i class="fas fa-desktop"></i> حاسوب
+                </button>
+                <button class="device-btn" data-device="tablet">
+                    <i class="fas fa-tablet-alt"></i> لوحي
+                </button>
+                <button class="device-btn" data-device="mobile">
+                    <i class="fas fa-mobile-alt"></i> جوال
+                </button>
+            </div>
+            
+            <div class="actions">
+                <button class="icon-btn" id="clearBtn" title="مسح الكل">
+                    <i class="fas fa-trash-alt"></i>
+                </button>
+                <button class="icon-btn" id="fullscreenBtn" title="ملء الشاشة">
+                    <i class="fas fa-expand"></i>
+                </button>
+            </div>
+        </header>
+
+        <!-- ========== المحتوى الرئيسي ========== -->
+        <main class="main-content">
+            <!-- منطقة رفع الملفات -->
+            <section id="uploadArea" class="upload-area active">
+                <div class="drop-zone" id="dropZone">
+                    <i class="fas fa-cloud-upload-alt upload-icon"></i>
+                    <h2>اسحب وأفلت ملفاتك هنا</h2>
+                    <p>أو انقر للاختيار</p>
+                    <div class="supported-formats">
+                        الصيغ المدعومة: <span>HTML, CSS, JS, ZIP, APK</span>
+                    </div>
+                    <br>
+                    <button class="btn-primary" id="selectFilesBtn">
+                        <i class="fas fa-folder-open"></i> اختيار ملفات
+                    </button>
+                    <input type="file" id="fileInput" multiple 
+                           accept=".html,.css,.js,.zip,.apk" hidden>
+                    
+                    <div class="formats-info">
+                        <div class="format-badge">
+                            <i class="fas fa-code"></i> ويب (HTML/CSS/JS)
+                        </div>
+                        <div class="format-badge">
+                            <i class="fas fa-file-archive"></i> مشروع ZIP
+                        </div>
+                        <div class="format-badge">
+                            <i class="fab fa-android"></i> تطبيق APK
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- منطقة المعاينة -->
+            <section id="previewArea" class="preview-area" data-device="desktop">
+                <div class="browser-frame">
+                    <div class="frame-header">
+                        <div class="frame-dots">
+                            <span></span>
+                            <span></span>
+                            <span></span>
+                        </div>
+                        <div class="frame-url" id="previewUrl">معاينة الملف</div>
+                        <div class="frame-actions">
+                            <button class="icon-btn" id="reloadBtn" title="تحديث">
+                                <i class="fas fa-redo-alt"></i>
+                            </button>
+                            <button class="icon-btn" id="openInNewTab" title="فتح في تبويبة جديدة">
+                                <i class="fas fa-external-link-alt"></i>
+                            </button>
+                        </div>
+                    </div>
+                    <div class="frame-content" id="previewContainer">
+                        <div class="default-preview">
+                            <i class="fas fa-laptop-code" style="color: #6c5ce7;"></i>
+                            <h2>منطقة المعاينة</h2>
+                            <p>قم برفع ملف لبدء المعاينة المباشرة</p>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </main>
+
+        <!-- شاشة التحميل -->
+        <div class="loading-overlay" id="loadingOverlay">
+            <div class="spinner"></div>
+            <p>جارٍ تجهيز المعاينة...</p>
+        </div>
+    </div>
+
+    <script>
+        // ========== الكود الكامل للتطبيق ==========
+        
+        // متغيرات عامة
+        const uploadArea = document.getElementById('uploadArea');
+        const previewArea = document.getElementById('previewArea');
+        const fileInput = document.getElementById('fileInput');
+        const selectFilesBtn = document.getElementById('selectFilesBtn');
+        const dropZone = document.getElementById('dropZone');
+        const previewContainer = document.getElementById('previewContainer');
+        const previewUrl = document.getElementById('previewUrl');
+        const loadingOverlay = document.getElementById('loadingOverlay');
+        const deviceBtns = document.querySelectorAll('.device-btn');
+        
+        let currentFileUrl = null;
+        let currentFileType = null;
+
+        // ========== دووال مساعدة ==========
+        function showLoading() {
+            loadingOverlay.classList.add('visible');
+        }
+
+        function hideLoading() {
+            loadingOverlay.classList.remove('visible');
+        }
+
+        function showPreview() {
+            uploadArea.classList.remove('active');
+            previewArea.classList.add('active');
+        }
+
+        function showUpload() {
+            previewArea.classList.remove('active');
+            uploadArea.classList.add('active');
+            previewContainer.innerHTML = `
+                <div class="default-preview">
+                    <i class="fas fa-laptop-code" style="color: #6c5ce7;"></i>
+                    <h2>منطقة المعاينة</h2>
+                    <p>قم برفع ملف لبدء المعاينة المباشرة</p>
+                </div>
+            `;
+            previewUrl.textContent = 'معاينة الملف';
+            if (currentFileUrl) {
+                URL.revokeObjectURL(currentFileUrl);
+                currentFileUrl = null;
+            }
+        }
+
+        function showError(message) {
+            previewContainer.innerHTML = `
+                <div class="default-preview">
+                    <i class="fas fa-exclamation-triangle" style="color: #ff7675;"></i>
+                    <h2>خطأ</h2>
+                    <p>${message}</p>
+                </div>
+            `;
+        }
+
+        function readFileAsText(file) {
+            return new Promise((resolve, reject) => {
+                const reade
